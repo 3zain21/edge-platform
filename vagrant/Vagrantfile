@@ -6,7 +6,7 @@ default_prefix = NET_MODE == "bridged" ? "192.168.1" : "192.168.56"
 NET_PREFIX = ENV.fetch("NET_PREFIX", "").empty? ? default_prefix : ENV["NET_PREFIX"]
 
 NODES = [
-  { name: "controlplane", host: 30, memory: 5120, cpus: 2 },
+  { name: "controlplane", host: 30, memory: 6144, cpus: 2 },
   { name: "node01",       host: 31, memory: 1024, cpus: 1 },
   { name: "node02",       host: 32, memory: 1024, cpus: 1 },
 ]
