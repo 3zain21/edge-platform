@@ -1,0 +1,18 @@
+---
+# Every node pulls images from the private registry over plain HTTP.
+# Without this, containerd tries HTTPS and fails: "server gave HTTP response to HTTPS client".
+- name: Registry directory in containerd certs.d
+  file:
+    path: "/etc/containerd/certs.d/{{ registry_address }}"
+    state: directory
+    mode: "0755"
+
+- name: Declare the private registry (HTTP)
+  copy:
+    dest: "/etc/containerd/certs.d/{{ registry_address }}/hosts.toml"
+    mode: "0644"
+    content: |
+      server = "http://{{ registry_address }}"
+
+      [host."http://{{ registry_address }}"]
+        capabilities = ["pull", "resolve", "push"]

@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: producer-1
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: producer-1 }
+  template:
+    metadata:
+      labels: { app: producer-1 }
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node01
+      containers:
+        - name: producer
+          image: producer
+          env:
+            - { name: BRANCH, value: branch-1 }
+            - { name: KAFKA_BOOTSTRAP, value: "kafka.edge.svc.cluster.local:9092" }
+            - { name: INTERVAL_SECONDS, value: "10" }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 96Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: producer-2
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: producer-2 }
+  template:
+    metadata:
+      labels: { app: producer-2 }
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node02
+      containers:
+        - name: producer
+          image: producer
+          env:
+            - { name: BRANCH, value: branch-2 }
+            - { name: KAFKA_BOOTSTRAP, value: "kafka.edge.svc.cluster.local:9092" }
+            - { name: INTERVAL_SECONDS, value: "10" }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 96Mi }

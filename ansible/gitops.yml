@@ -1,0 +1,11 @@
+---
+- name: Connect Argo CD to Gitea
+  hosts: control_plane
+  become: true
+  environment:
+    KUBECONFIG: /home/vagrant/.kube/config
+  tasks:
+    - name: Connect Argo CD to the Gitea repository
+      include_role:
+        name: argocd
+        tasks_from: connect

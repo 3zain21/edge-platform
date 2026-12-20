@@ -1,0 +1,81 @@
+expose:
+  type: nodePort
+  tls:
+    enabled: false
+  nodePort:
+    ports:
+      http:
+        port: 80
+        nodePort: {{ harbor_nodeport }}
+
+externalURL: "http://{{ control_plane_ip }}:{{ harbor_nodeport }}"
+existingSecretAdminPassword: harbor-admin
+existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
+secretKey: "{{ harbor_secret_key }}"
+
+trivy:
+  enabled: false
+
+persistence:
+  enabled: true
+  persistentVolumeClaim:
+    registry:   { size: 10Gi }
+    database:   { size: 2Gi }
+    redis:      { size: 1Gi }
+    jobservice: { jobLog: { size: 1Gi } }
+
+nginx:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+portal:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+core:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+jobservice:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+exporter:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+registry:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+  credentials:
+    username: harbor_registry_user
+    password: "{{ harbor_registry_password }}"
+
+database:
+  type: internal
+  internal:
+    password: "{{ harbor_db_password }}"
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+redis:
+  type: internal
+  internal:
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }

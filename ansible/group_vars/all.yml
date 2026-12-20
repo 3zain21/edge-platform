@@ -1,0 +1,47 @@
+kubernetes_version: "v1.37"
+
+pod_network_cidr: "10.244.0.0/16"
+
+# Network: must match the Vagrantfile
+net_mode: "{{ lookup('env', 'NET_MODE') | default('hostonly', true) }}"
+net_prefix: "{{ lookup('env', 'NET_PREFIX') | default('192.168.1' if net_mode == 'bridged' else '192.168.56', true) }}"
+control_plane_ip: "{{ net_prefix }}.30"
+containerd_socket: "unix:///run/containerd/containerd.sock"
+flannel_manifest_url: "https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml"
+flannel_manifest_path: "/tmp/kube-flannel.yml"
+flannel_iface_regex: "^{{ control_plane_ip.split('.')[:3] | join('[.]') }}[.]"
+
+# ---- Platform versions ----
+helm_version: "v3.19.0"
+local_path_version: "v0.0.31"
+postgres_image: "postgres:17-alpine"
+argocd_version: "v3.6.7"
+harbor_chart_version: "1.19.1"
+gitea_chart_version: ""
+jenkins_chart_version: ""
+
+# ---- Ports (NodePort, reachable on any node IP) ----
+harbor_nodeport: 30002
+gitea_nodeport: 30080
+jenkins_nodeport: 30090
+argocd_nodeport: 30443
+registry_address: "{{ control_plane_ip }}:{{ harbor_nodeport }}"
+
+# ---- Credentials come from .env ----
+gitea_admin_user: "{{ lookup('env', 'GITEA_ADMIN_USER') | default('devops', true) }}"
+gitea_admin_password: "{{ lookup('env', 'GITEA_ADMIN_PASSWORD') }}"
+gitea_db_password: "{{ lookup('env', 'GITEA_DB_PASSWORD') }}"
+jenkins_admin_user: "{{ lookup('env', 'JENKINS_ADMIN_USER') | default('admin', true) }}"
+jenkins_admin_password: "{{ lookup('env', 'JENKINS_ADMIN_PASSWORD') }}"
+harbor_admin_password: "{{ lookup('env', 'HARBOR_ADMIN_PASSWORD') }}"
+harbor_db_password: "{{ lookup('env', 'HARBOR_DB_PASSWORD') }}"
+harbor_registry_password: "{{ lookup('env', 'HARBOR_REGISTRY_PASSWORD') }}"
+harbor_secret_key: "{{ lookup('env', 'HARBOR_SECRET_KEY') }}"
+
+# ---- GitOps ----
+gitea_repo: "edge-platform"
+argocd_repo_url: "http://gitea-http.gitea.svc.cluster.local:3000/{{ gitea_admin_user }}/{{ gitea_repo }}.git"
+argocd_repo_branch: "main"
+argocd_apps_path: "gitops/apps"
+argocd_repo_user: "{{ gitea_admin_user }}"
+argocd_repo_token: "{{ lookup('env', 'ARGOCD_REPO_TOKEN') }}"

@@ -1,0 +1,12 @@
+---
+- name: Check if worker has already joined a cluster
+  stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: worker_kubelet_conf
+
+- name: Join worker to Kubernetes cluster
+  command:
+    cmd: >-
+      {{ hostvars[groups['control_plane'][0]].kubeadm_join_command }}
+      --cri-socket={{ containerd_socket }}
+  when: not worker_kubelet_conf.stat.exists

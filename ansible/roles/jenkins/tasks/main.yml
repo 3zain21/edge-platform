@@ -1,0 +1,31 @@
+---
+- name: Check that the passwords were loaded from .env
+  assert:
+    that:
+      - jenkins_admin_password | length > 0
+      - gitea_admin_password | length > 0
+    fail_msg: "Passwords missing. Run: set -a; source .env; set +a"
+
+- name: Create namespace and secrets
+  command: kubectl apply -f -
+  args:
+    stdin: "{{ lookup('template', playbook_dir + '/../platform/jenkins/secrets.yaml.j2') }}"
+  no_log: true
+  changed_when: false
+
+- name: Install Jenkins (Helm)
+  command: >-
+    helm upgrade --install jenkins jenkins/jenkins -n jenkins
+    {{ ('--version ' + jenkins_chart_version) if jenkins_chart_version | length > 0 else '' }}
+    -f - --wait --timeout 20m
+  args:
+    stdin: "{{ lookup('template', playbook_dir + '/../platform/jenkins/values.yaml.j2') }}"
+  changed_when: true
+
+- name: Jenkins answers on the node address
+  uri:
+    url: "http://{{ control_plane_ip }}:{{ jenkins_nodeport }}/login"
+  retries: 24
+  delay: 5
+  register: jenkins_health
+  until: jenkins_health.status == 200

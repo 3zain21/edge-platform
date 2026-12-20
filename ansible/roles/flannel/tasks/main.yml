@@ -1,0 +1,28 @@
+---
+- name: Download Flannel manifest
+  get_url:
+    url: "{{ flannel_manifest_url }}"
+    dest: "{{ flannel_manifest_path }}"
+    owner: vagrant
+    group: vagrant
+    mode: "0644"
+    force: true
+
+- name: Flannel manifest uses configured pod network CIDR
+  replace:
+    path: "{{ flannel_manifest_path }}"
+    regexp: '10\.244\.0\.0/16'
+    replace: "{{ pod_network_cidr }}"
+
+- name: Tell Flannel to use the VM network, not the NAT interface
+  replace:
+    path: "{{ flannel_manifest_path }}"
+    regexp: '^(\s*)- --kube-subnet-mgr$(?!\n\s*- --iface)'
+    replace: '\1- --kube-subnet-mgr\n\1- --iface-regex={{ flannel_iface_regex }}'
+
+- name: Apply Flannel CNI manifest
+  become_user: vagrant
+  command:
+    cmd: kubectl --kubeconfig=/home/vagrant/.kube/config apply -f {{ flannel_manifest_path }}
+  register: flannel_apply
+  changed_when: "'created' in flannel_apply.stdout or 'configured' in flannel_apply.stdout"

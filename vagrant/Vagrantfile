@@ -1,0 +1,48 @@
+# Network mode:  NET_MODE=hostonly (default, 192.168.56.x) or bridged (192.168.1.x)
+# NET_PREFIX overrides the first three octets, e.g. NET_PREFIX=192.168.0
+NET_MODE   = ENV.fetch("NET_MODE", "hostonly")
+abort "NET_MODE must be hostonly or bridged" unless %w[hostonly bridged].include?(NET_MODE)
+default_prefix = NET_MODE == "bridged" ? "192.168.1" : "192.168.56"
+NET_PREFIX = ENV.fetch("NET_PREFIX", "").empty? ? default_prefix : ENV["NET_PREFIX"]
+
+NODES = [
+  { name: "controlplane", host: 30, memory: 5120, cpus: 2 },
+  { name: "node01",       host: 31, memory: 1024, cpus: 1 },
+  { name: "node02",       host: 32, memory: 1024, cpus: 1 },
+]
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+
+  NODES.each do |n|
+    config.vm.define n[:name] do |node|
+      node.vm.hostname = n[:name]
+      node.vm.provider "virtualbox" do |vb|
+        vb.name   = n[:name]
+        vb.memory = n[:memory]
+        vb.cpus   = n[:cpus]
+      end
+
+      ip = "#{NET_PREFIX}.#{n[:host]}"
+      if NET_MODE == "bridged"
+        # Same LAN as the host: bridge to the interface that has the default route
+        node.vm.network :public_network, ip: ip,
+          bridge: `ip -4 route show default | awk '{print $5; exit}'`.strip
+      else
+        # Private network between the host and the VMs only
+        node.vm.network :private_network, ip: ip
+      end
+    end
+  end
+
+  # Public key created by install.sh
+  key_file = File.join(__dir__, "..", ".ssh", "id_rsa.pub")
+  config.vm.provision "shell", inline: <<-SHELL if File.exist?(key_file)
+    mkdir -p /home/vagrant/.ssh
+    grep -qxF '#{File.read(key_file).strip}' /home/vagrant/.ssh/authorized_keys 2>/dev/null ||
+      echo '#{File.read(key_file).strip}' >> /home/vagrant/.ssh/authorized_keys
+    chown -R vagrant:vagrant /home/vagrant/.ssh
+    chmod 700 /home/vagrant/.ssh
+    chmod 600 /home/vagrant/.ssh/authorized_keys
+  SHELL
+end

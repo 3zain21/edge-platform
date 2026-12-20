@@ -1,0 +1,19 @@
+---
+# kubeadm has no storage provisioner. local-path stores each volume on the node's disk.
+- name: Install local-path-provisioner (pinned)
+  command: >-
+    kubectl apply -f
+    https://raw.githubusercontent.com/rancher/local-path-provisioner/{{ local_path_version }}/deploy/local-path-storage.yaml
+  register: lp_apply
+  changed_when: "'created' in lp_apply.stdout or 'configured' in lp_apply.stdout"
+
+- name: Make local-path the default StorageClass
+  command: >-
+    kubectl patch storageclass local-path -p
+    '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+  register: lp_default
+  changed_when: "'patched' in lp_default.stdout and 'no change' not in lp_default.stdout"
+
+- name: Wait for the provisioner
+  command: kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=300s
+  changed_when: false

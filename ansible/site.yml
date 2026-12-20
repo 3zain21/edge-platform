@@ -1,0 +1,65 @@
+---
+- name: Prepare all Kubernetes nodes
+  hosts: k8s_cluster
+  become: true
+  roles:
+    - common
+    - containerd
+    - kubernetes
+    - registry_trust
+
+- name: Initialize the Kubernetes control plane
+  hosts: control_plane
+  become: true
+  roles:
+    - controlplane
+
+- name: Join worker nodes to the cluster
+  hosts: workers
+  become: true
+  roles:
+    - workers
+
+- name: Install Flannel CNI
+  hosts: control_plane
+  become: true
+  roles:
+    - flannel
+
+- name: Verify cluster
+  hosts: control_plane
+  become: true
+  tasks:
+    - name: Wait until every Kubernetes node is Ready
+      become_user: vagrant
+      command:
+        cmd: kubectl --kubeconfig=/home/vagrant/.kube/config wait --for=condition=Ready nodes --all --timeout=360s
+      changed_when: false
+
+    - name: Show cluster nodes
+      become_user: vagrant
+      command:
+        cmd: kubectl --kubeconfig=/home/vagrant/.kube/config get nodes -o wide
+      register: nodes_output
+      changed_when: false
+
+    - name: Display cluster nodes
+      debug:
+        var: nodes_output.stdout_lines
+
+- name: Platform services (storage, Harbor, Gitea, Jenkins, Argo CD)
+  hosts: control_plane
+  become: true
+  environment:
+    KUBECONFIG: /home/vagrant/.kube/config
+  roles:
+    - helm
+    - storage
+    - harbor
+    - gitea
+    - jenkins
+  tasks:
+    - name: Install Argo CD
+      include_role:
+        name: argocd
+        tasks_from: install

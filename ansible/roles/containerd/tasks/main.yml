@@ -1,0 +1,44 @@
+---
+- name: Install containerd
+  apt:
+    name: containerd
+    state: present
+    update_cache: true
+
+- name: Containerd configuration directory exists
+  file:
+    path: /etc/containerd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Generate default containerd configuration
+  command: containerd config default
+  register: containerd_default_config
+  changed_when: false
+
+- name: Build containerd configuration
+  set_fact:
+    containerd_config: >-
+      {{ containerd_default_config.stdout
+         | replace('SystemdCgroup = false', 'SystemdCgroup = true')
+         | regex_replace('config_path\s*=\s*[\x22\x27]([/]etc[/]containerd[/]certs[.]d:[/]etc[/]docker[/]certs[.]d)?[\x22\x27]', 'config_path = "/etc/containerd/certs.d"') }}
+
+- name: Write containerd configuration
+  copy:
+    dest: /etc/containerd/config.toml
+    owner: root
+    group: root
+    mode: "0644"
+    content: "{{ containerd_config }}\n"
+  notify: Restart containerd
+
+- name: Enable and start containerd
+  systemd:
+    name: containerd
+    enabled: true
+    state: started
+
+- name: Apply containerd changes before Kubernetes starts
+  meta: flush_handlers

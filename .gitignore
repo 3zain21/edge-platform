@@ -1,0 +1,5 @@
+.ssh/
+.env
+.vagrant/
+.vault_pass
+*.log

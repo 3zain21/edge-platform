@@ -1,0 +1,9 @@
+flowchart LR
+    p1["producer-1<br/>node01"] -- "JSON every 10 s" --> k["Kafka<br/>topic branch-events"]
+    p2["producer-2<br/>node02"] -- "JSON every 10 s" --> k
+    k --> c["consumer"]
+    c -- "INSERT, then commit offset" --> db[("PostgreSQL<br/>table branch_events")]
+    pr["Prometheus"] -- "scrapes branch_events_total" --> c
+    pr -- "scrapes" --> ne["node-exporter<br/>every node"]
+    pr -- "alert rules" --> am["Alertmanager"]
+    g["Grafana<br/>dashboard"] -- "queries" --> pr

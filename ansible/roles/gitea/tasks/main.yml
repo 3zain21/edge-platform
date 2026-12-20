@@ -1,0 +1,42 @@
+---
+- name: Check that the passwords were loaded from .env
+  assert:
+    that:
+      - gitea_admin_password | length > 0
+      - gitea_db_password | length > 0
+    fail_msg: "Passwords missing. Run: set -a; source .env; set +a"
+
+- name: Create namespace and secrets
+  command: kubectl apply -f -
+  args:
+    stdin: "{{ lookup('template', playbook_dir + '/../platform/gitea/secrets.yaml.j2') }}"
+  no_log: true
+  changed_when: false
+
+- name: Deploy Gitea's PostgreSQL
+  command: kubectl apply -f -
+  args:
+    stdin: "{{ lookup('template', playbook_dir + '/../platform/gitea/postgres.yaml.j2') }}"
+  changed_when: false
+
+- name: Wait for the database (Gitea needs it at start-up)
+  command: kubectl -n gitea rollout status deployment/gitea-db --timeout=360s
+  changed_when: false
+
+- name: Install Gitea (Helm)
+  command: >-
+    helm upgrade --install gitea gitea-charts/gitea -n gitea
+    {{ ('--version ' + gitea_chart_version) if gitea_chart_version | length > 0 else '' }}
+    -f - --wait --timeout 15m
+  args:
+    stdin: "{{ lookup('template', playbook_dir + '/../platform/gitea/values.yaml.j2') }}"
+  register: gitea_helm
+  changed_when: true
+
+- name: Gitea answers on the node address
+  uri:
+    url: "http://{{ control_plane_ip }}:{{ gitea_nodeport }}/api/healthz"
+  retries: 24
+  delay: 5
+  register: gitea_health
+  until: gitea_health.status == 200

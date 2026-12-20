@@ -1,0 +1,33 @@
+groups:
+  - name: edge
+    rules:
+      # The required alert. branch_events_total is counted by the consumer after the row is in PostgreSQL,
+      # so a rate of 0 for 2 minutes means: this branch has sent nothing (producers send every 10 s).
+      - alert: BranchStoppedSending
+        expr: sum by (branch) (rate(branch_events_total[2m])) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.branch }} stopped sending events"
+          description: "No event from {{ $labels.branch }} was stored in the last 2 minutes."
+
+      # If the consumer itself is gone there are no branch series at all, so the rule above cannot fire.
+      # This one covers that gap.
+      - alert: EventPipelineDown
+        expr: absent(up{job="edge-pods"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The consumer is not being scraped"
+          description: "No consumer pod is up. Events may be waiting in Kafka."
+
+      - alert: NodeDown
+        expr: up{job="node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.node }} is not reporting"
+          description: "node-exporter on {{ $labels.node }} has not answered for 2 minutes."

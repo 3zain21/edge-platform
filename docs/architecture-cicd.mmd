@@ -1,0 +1,8 @@
+flowchart LR
+    dev(["Developer"]) -- "1 git push" --> gitea["Gitea"]
+    j["Jenkins"] -- "2 polls every minute" --> gitea
+    j -- "3 build with Kaniko, push image:TAG" --> h["Harbor"]
+    j -- "4 commit new TAG [skip ci]" --> gitea
+    a["Argo CD"] -- "5 watches Git" --> gitea
+    a -- "6 applies gitops/edge and gitops/monitoring" --> k8s["Kubernetes"]
+    h -. "7 nodes pull the image over HTTP" .-> k8s

@@ -1,0 +1,50 @@
+replicaCount: 1
+strategy:
+  type: Recreate
+  rollingUpdate: null
+
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+tolerations:
+  - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+
+service:
+  http:
+    type: NodePort
+    port: 3000
+    nodePort: {{ gitea_nodeport }}
+
+persistence:
+  enabled: true
+  size: 5Gi
+
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 640Mi }
+
+postgresql-ha: { enabled: false }
+postgresql: { enabled: false }
+valkey-cluster: { enabled: false }
+valkey: { enabled: false }
+
+gitea:
+  admin:
+    existingSecret: gitea-admin
+    email: "admin@zain.local"
+    passwordMode: keepUpdated
+  config:
+    server:
+      ROOT_URL: "http://{{ control_plane_ip }}:{{ gitea_nodeport }}/"
+    database:
+      DB_TYPE: postgres
+      HOST: gitea-db.gitea.svc.cluster.local:5432
+      NAME: gitea
+      USER: gitea
+    session: { PROVIDER: db }
+    cache: { ADAPTER: memory }
+    queue: { TYPE: level }
+    service: { DISABLE_REGISTRATION: true }
+  additionalConfigFromEnvs:
+    - name: GITEA__database__PASSWD
+      valueFrom:
+        secretKeyRef: { name: gitea-db, key: password }

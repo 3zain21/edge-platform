@@ -1,0 +1,48 @@
+---
+- name: Create the argocd namespace
+  command: kubectl create namespace argocd
+  register: argocd_ns
+  changed_when: argocd_ns.rc == 0
+  failed_when: argocd_ns.rc != 0 and 'AlreadyExists' not in argocd_ns.stderr
+
+- name: Install Argo CD (pinned version)
+  command: >-
+    kubectl apply -n argocd --server-side --force-conflicts
+    -f https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml
+  register: argocd_apply
+  changed_when: false
+
+- name: Run Argo CD on the control plane
+  command: >-
+    kubectl -n argocd patch {{ item }} --type merge -p
+    '{"spec":{"template":{"spec":{"nodeSelector":{"node-role.kubernetes.io/control-plane":""},"tolerations":[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists","effect":"NoSchedule"}]}}}}'
+  loop:
+    - deployment/argocd-repo-server
+    - deployment/argocd-server
+    - deployment/argocd-redis
+    - deployment/argocd-applicationset-controller
+    - deployment/argocd-dex-server
+    - deployment/argocd-notifications-controller
+    - statefulset/argocd-application-controller
+  changed_when: false
+
+- name: Stop the Argo CD parts this project does not use
+  command: >-
+    kubectl -n argocd scale deployment/argocd-dex-server deployment/argocd-notifications-controller
+    deployment/argocd-applicationset-controller --replicas=0
+  changed_when: false
+
+- name: Wait for Argo CD to be ready
+  command: kubectl -n argocd rollout status {{ item }} --timeout=600s
+  loop:
+    - deployment/argocd-repo-server
+    - deployment/argocd-server
+    - statefulset/argocd-application-controller
+  changed_when: false
+
+- name: Expose the Argo CD UI on a NodePort
+  command: >-
+    kubectl -n argocd patch service argocd-server -p
+    '{"spec":{"type":"NodePort","ports":[{"port":443,"nodePort":{{ argocd_nodeport }}}]}}'
+  register: argocd_patch
+  changed_when: "'no change' not in argocd_patch.stdout"

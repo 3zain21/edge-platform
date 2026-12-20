@@ -1,0 +1,4 @@
+---
+- name: Argo CD needs an explicit phase
+  fail:
+    msg: "Use include_role with tasks_from: install or connect"

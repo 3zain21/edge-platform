@@ -1,0 +1,29 @@
+---
+- name: Read installed Helm version
+  command: helm version --short
+  register: helm_installed
+  failed_when: false
+  changed_when: false
+
+- name: Download Helm (pinned)
+  get_url:
+    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+    dest: /tmp/helm.tar.gz
+    mode: "0644"
+  when: helm_version not in helm_installed.stdout
+
+- name: Install the helm binary
+  command: tar -xzf /tmp/helm.tar.gz -C /usr/local/bin --strip-components=1 linux-amd64/helm
+  when: helm_version not in helm_installed.stdout
+
+- name: Add chart repositories
+  command: "helm repo add {{ item.name }} {{ item.url }} --force-update"
+  loop:
+    - { name: gitea-charts, url: "https://dl.gitea.com/charts/" }
+    - { name: jenkins, url: "https://charts.jenkins.io" }
+    - { name: harbor, url: "https://helm.goharbor.io" }
+  changed_when: false
+
+- name: Refresh chart index
+  command: helm repo update
+  changed_when: false

@@ -1,0 +1,26 @@
+# Monitoring stack, deployed by Argo CD from this folder (see gitops/apps/monitoring.yaml).
+# The configMapGenerator turns the files in config/ into ConfigMaps and adds a hash to their names:
+# change a file, push, and Argo CD restarts only the pod that uses it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - prometheus.yaml
+  - alertmanager.yaml
+  - node-exporter.yaml
+  - grafana.yaml
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - config/prometheus.yml
+      - config/alerts.yml
+  - name: alertmanager-config
+    files:
+      - config/alertmanager.yml
+  - name: grafana-provisioning
+    files:
+      - datasource.yaml=config/grafana-datasource.yaml
+      - dashboards.yaml=config/grafana-dashboards.yaml
+  - name: grafana-dashboards
+    files:
+      - config/edge-dashboard.json

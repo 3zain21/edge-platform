@@ -1,0 +1,16 @@
+# Alerts are grouped and shown in the Alertmanager UI (http://<CP>:30093).
+# No receiver is configured: the lab has no mail server or chat webhook.
+# To get notified, add the settings to the "default" receiver, for example:
+#   receivers:
+#     - name: default
+#       slack_configs:
+#         - api_url_file: /etc/alertmanager/secret/slack-url   # a Kubernetes Secret, never in Git
+#           channel: "#alerts"
+route:
+  receiver: default
+  group_by: [alertname, branch]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: default

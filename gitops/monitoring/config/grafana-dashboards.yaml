@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: edge
+    type: file
+    allowUiUpdates: false            # the dashboard in Git is the only truth
+    options:
+      path: /etc/grafana/dashboards

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: consumer }
+  template:
+    metadata:
+      labels: { app: consumer }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: consumer
+          image: consumer                 # replaced by newName:newTag in kustomization.yaml
+          ports:
+            - { name: metrics, containerPort: 8000 }
+          env:
+            - { name: KAFKA_BOOTSTRAP, value: "kafka.edge.svc.cluster.local:9092" }
+            - { name: DB_HOST, value: "postgres.edge.svc.cluster.local" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: edge-db, key: password } }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 192Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: consumer
+spec:
+  selector: { app: consumer }
+  ports:
+    - { name: metrics, port: 8000 }

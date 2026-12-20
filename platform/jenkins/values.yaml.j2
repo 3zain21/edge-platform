@@ -1,0 +1,72 @@
+controller:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+  serviceType: NodePort
+  nodePort: {{ jenkins_nodeport }}
+  jenkinsUrl: "http://{{ control_plane_ip }}:{{ jenkins_nodeport }}"
+  numExecutors: 0                      # builds run in temporary agent pods, not on the controller
+  javaOpts: "-Xms256m -Xmx640m"
+  resources:
+    requests: { cpu: 250m, memory: 768Mi }
+    limits: { memory: 1Gi }
+  admin:
+    existingSecret: jenkins-admin
+    userKey: jenkins-admin-user
+    passwordKey: jenkins-admin-password
+  # Passed to Jenkins as environment variables, used by the JCasC block below
+  containerEnv:
+    - name: GITEA_USER
+      valueFrom: { secretKeyRef: { name: jenkins-gitea, key: user } }
+    - name: GITEA_PASSWORD
+      valueFrom: { secretKeyRef: { name: jenkins-gitea, key: password } }
+  additionalPlugins:
+    - job-dsl                          # lets configuration-as-code create the pipeline job below
+  JCasC:
+    configScripts:
+      global-variables: |
+        jenkins:
+          globalNodeProperties:
+            - envVars:
+                env:
+                  - key: REGISTRY_ADDRESS
+                    value: "{{ registry_address }}"
+      pipeline-job: |
+        jobs:
+          - script: >
+              pipelineJob('edge-platform') {
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('http://gitea-http.gitea.svc.cluster.local:3000/{{ gitea_admin_user }}/{{ gitea_repo }}.git')
+                          credentials('gitea-creds')
+                        }
+                        branches('*/main')
+                      }
+                    }
+                    scriptPath('Jenkinsfile')
+                  }
+                }
+                triggers { scm('* * * * *') }
+              }
+      gitea-credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: gitea-creds
+                      description: Gitea admin
+                      username: "${GITEA_USER}"
+                      password: "${GITEA_PASSWORD}"
+
+persistence:
+  enabled: true
+  size: 5Gi
+
+agent:
+  enabled: true

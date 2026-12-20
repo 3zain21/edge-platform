@@ -1,0 +1,94 @@
+---
+- name: Check that the Gitea token exists
+  assert:
+    that: argocd_repo_token | length > 0
+    fail_msg: "ARGOCD_REPO_TOKEN missing. Run: set -a; source .env; set +a"
+
+- name: Check that the application passwords exist
+  assert:
+    that:
+      - lookup('env', 'EDGE_DB_PASSWORD') | length > 0
+      - lookup('env', 'GRAFANA_ADMIN_PASSWORD') | length > 0
+    fail_msg: "EDGE_DB_PASSWORD or GRAFANA_ADMIN_PASSWORD missing. Run: set -a; source .env; set +a"
+
+- name: Create the edge namespace and database secret
+  command: kubectl apply -f -
+  args:
+    stdin: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: edge
+      ---
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: edge-db
+        namespace: edge
+      stringData:
+        password: "{{ lookup('env', 'EDGE_DB_PASSWORD') }}"
+  no_log: true
+  changed_when: false
+
+- name: Create the monitoring namespace and Grafana secret
+  command: kubectl apply -f -
+  args:
+    stdin: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: monitoring
+      ---
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: grafana-admin
+        namespace: monitoring
+      stringData:
+        password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"
+  no_log: true
+  changed_when: false
+
+- name: Give Argo CD read access to the Gitea repository
+  command: kubectl apply -f -
+  args:
+    stdin: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: repo-creds
+        namespace: argocd
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      stringData:
+        type: git
+        url: {{ argocd_repo_url }}
+        username: {{ argocd_repo_user }}
+        password: {{ argocd_repo_token }}
+  no_log: true
+  changed_when: false
+
+- name: Create the root application
+  command: kubectl apply -f -
+  args:
+    stdin: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: root
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: {{ argocd_repo_url }}
+          targetRevision: {{ argocd_repo_branch }}
+          path: {{ argocd_apps_path }}
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: argocd
+        syncPolicy:
+          automated:
+            prune: true
+            selfHeal: true
+  register: argocd_root
+  changed_when: "'unchanged' not in argocd_root.stdout"

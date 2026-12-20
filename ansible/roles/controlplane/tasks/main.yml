@@ -1,0 +1,42 @@
+---
+- name: Check if control plane is already initialized
+  stat:
+    path: /etc/kubernetes/admin.conf
+  register: control_plane_admin_conf
+
+- name: Initialize Kubernetes control plane
+  command:
+    cmd: >-
+      kubeadm init
+      --apiserver-advertise-address={{ control_plane_ip }}
+      --pod-network-cidr={{ pod_network_cidr }}
+      --cri-socket={{ containerd_socket }}
+      --upload-certs
+  when: not control_plane_admin_conf.stat.exists
+
+- name: Create kubeconfig directory
+  file:
+    path: /home/vagrant/.kube
+    state: directory
+    owner: vagrant
+    group: vagrant
+    mode: "0755"
+
+- name: Install admin kubeconfig
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /home/vagrant/.kube/config
+    remote_src: true
+    owner: vagrant
+    group: vagrant
+    mode: "0600"
+
+- name: Generate worker join command
+  command:
+    cmd: kubeadm token create --print-join-command
+  register: generated_join_command
+  changed_when: false
+
+- name: Save join command as a fact on the control plane
+  set_fact:
+    kubeadm_join_command: "{{ generated_join_command.stdout }}"
