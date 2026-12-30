@@ -37,7 +37,7 @@ cd "$PROJECT_DIR"
 [[ -d .git ]] || git init -q -b main
 if ! git rev-parse -q --verify HEAD >/dev/null; then
     git add -A
-    git -c user.name="$GITEA_ADMIN_USER" -c user.email="$GITEA_ADMIN_USER@example.local" commit -qm "Initial commit"
+    git -c user.name="$GITEA_ADMIN_USER" -c user.email="$GITEA_ADMIN_USER@zain.local" commit -qm "Initial commit"
 fi
 git remote remove gitea 2>/dev/null || true
 git remote add gitea "$GITEA_URL/$GITEA_ADMIN_USER/$REPO.git"
